@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Clientes a vencer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap');
+
+  /* Reset / layout */
+  html, body { height: 100%; margin: 0; padding: 0; font-family: 'Montserrat', sans-serif; background: #f5f7fa; }
+  #container { display:flex; min-height:100vh; }
+  main { flex:1; padding:28px 36px; background:#fff; box-sizing:border-box; overflow-y:auto; }
+
+  h1 { margin: 0 0 18px 0; color:#2c3e50; }
+
+  /* Search */
+  .search-container { margin-bottom:18px; }
+  #search-input { width:100%; padding:10px; border:1px solid #ccc; border-radius:6px; font-size:1rem; box-sizing:border-box; }
+
+  /* Cliente cards */
+  .cliente { border-radius:10px; padding:18px; margin-bottom:16px; box-sizing:border-box; }
+  .cliente:nth-child(odd) { background:#fff; box-shadow:0 2px 8px rgba(0,0,0,.08); }
+  .cliente:nth-child(even) { background:#eafafb; box-shadow:0 2px 10px rgba(0,0,0,.06); }
+  .cliente strong { font-size:1.15rem; color:#34495e; display:inline-block; }
+  .cliente .servicio { font-weight:600; color:#16a085; margin-left:8px; font-size:1.02rem; }
+  .cliente .vencimiento { font-weight:600; color:#c0392b; margin-left:8px; font-size:0.98rem; }
+  .cliente p { margin:8px 0 4px 0; color:#555; }
+  .client-actions { margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; }
+
+  /* Buttons */
+  button.action { padding:8px 12px; border:0; border-radius:6px; cursor:pointer; font-weight:600; }
+  .btn-whatsapp { background:#25D366; color:#fff; }
+  .btn-whatsapp:hover { background:#1DA851; }
+  .btn-detail { background:#007bff; color:#fff; }
+  .btn-detail:hover { background:#0056b3; }
+  .btn-edit { background:#ffc107; color:#111; }
+  .btn-edit:hover { background:#e0a800; }
+  .btn-delete { background:#dc3545; color:#fff; }
+  .btn-delete:hover { background:#c82333; }
+
+  /* Servicios table */
+  #servicios-container { margin-top:20px; background:#ecf0f1; border-radius:10px; padding:16px; max-width:900px; }
+  #btn-toggle-servicios { background:#2980b9; color:#fff; padding:10px 16px; border-radius:8px; border:0; cursor:pointer; font-weight:700; }
+  #lista-servicios { display:none; margin-top:12px; }
+  #lista-servicios table { width:100%; border-collapse:collapse; font-size:0.95rem; }
+  #lista-servicios th, #lista-servicios td { border:1px solid #bdc3c7; padding:8px; text-align:center; }
+  #lista-servicios th { background:#3498db; color:#fff; }
+
+  /* Loading */
+  .loading-indicator { display:flex; align-items:center; justify-content:center; height:80px; color:#555; }
+  .loading-indicator::before { content:''; width:28px; height:28px; border-radius:50%; border:4px solid #f3f3f3; border-top-color:#3498db; margin-right:10px; animation:spin 1s linear infinite; }
+  @keyframes spin { 0%{transform:rotate(0)} 100%{transform:rotate(360deg)} }
+
+  /* Modales: inicialmente ocultos; se muestran con .show */
+  .modal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,0.35); z-index:1200; }
+  .modal.show { display:flex; }
+  .modal-content { background:#fff; padding:20px; border-radius:10px; max-width:560px; width:92%; box-shadow:0 8px 30px rgba(0,0,0,0.2); position:relative; }
+  .close-button { position:absolute; right:14px; top:10px; font-size:24px; color:#777; cursor:pointer; }
+  .close-button:hover { color:#111; }
+
+  label { display:block; margin-top:10px; font-weight:600; color:#34495e; }
+  input[type="text"], input[type="date"] { width:100%; padding:10px; margin-top:6px; border:1px solid #ccc; border-radius:6px; box-sizing:border-box; }
+
+  button[type="submit"] { margin-top:12px; background:#28a745; color:#fff; border:0; padding:10px 14px; border-radius:8px; cursor:pointer; font-weight:700; }
+
+  @media (max-width:720px) {
+    main { padding:16px; }
+    .cliente strong { display:block; margin-bottom:6px; }
+  }
+</style>
+</head>
+<body>
+  <div id="container">
+    <main>
+      <h1>Clientes a vencer (hoy, mañana y pasado)</h1>
+
+      <div class="search-container">
+        <input id="search-input" type="text" placeholder="Buscar por nombre o servicio..." />
+      </div>
+
+      <div id="lista-clientes">
+        <div class="loading-indicator">Cargando clientes...</div>
+      </div>
+
+      <div id="servicios-container">
+        <button id="btn-toggle-servicios" aria-expanded="false">Mostrar / Ocultar Servicios y Precios</button>
+        <div id="lista-servicios" aria-hidden="true">
+          <table>
+            <thead>
+              <tr><th>Servicio</th><th>1 mes</th><th>2 meses</th><th>3 meses</th><th>6 meses</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>TV Digital</td><td>$13.000</td><td>$25.000</td><td>$36.000</td><td>$65.000</td></tr>
+              <tr><td>Netflix</td><td>$10.000</td><td>$19.000</td><td>$27.000</td><td>$50.000</td></tr>
+              <tr><td>Disney+</td><td>$8.000</td><td>$15.000</td><td>$21.000</td><td>$40.000</td></tr>
+              <tr><td>HBO Max</td><td>$8.000</td><td>$15.000</td><td>$21.000</td><td>$40.000</td></tr>
+              <tr><td>Amazon Prime</td><td>$8.000</td><td>$15.000</td><td>$21.000</td><td>$40.000</td></tr>
+              <tr><td>Paramount</td><td>$5.000</td><td>$9.000</td><td>$13.000</td><td>$25.000</td></tr>
+              <tr><td>Crunchyroll</td><td>$7.000</td><td>$13.000</td><td>$19.000</td><td>$35.000</td></tr>
+              <tr><td>YouTube</td><td>$7.000</td><td>$13.000</td><td>$19.000</td><td>$35.000</td></tr>
+              <tr><td>Spotify</td><td>$7.000</td><td>$13.000</td><td>$19.000</td><td>$35.000</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Edit Modal -->
+  <div id="edit-modal" class="modal" aria-hidden="true" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <span class="close-button" id="edit-close" aria-label="Cerrar">&times;</span>
+      <h2>Editar Cliente</h2>
+      <form id="edit-client-form">
+        <input type="hidden" id="edit-client-id" />
+        <label for="edit-nombre">Nombre:</label>
+        <input id="edit-nombre" type="text" required />
+        <label for="edit-servicio">Servicio:</label>
+        <input id="edit-servicio" type="text" required />
+        <label for="edit-vencimiento">Vencimiento:</label>
+        <input id="edit-vencimiento" type="date" required />
+        <label for="edit-telefono">Teléfono/WhatsApp:</label>
+        <input id="edit-telefono" type="text" placeholder="Ej: 54911XXXXXXXX" />
+        <button type="submit">Guardar Cambios</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Detail Modal -->
+  <div id="detail-modal" class="modal" aria-hidden="true" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <span class="close-button" id="detail-close" aria-label="Cerrar">&times;</span>
+      <h2>Detalle del Cliente</h2>
+      <div id="client-detail-content"></div>
+    </div>
+  </div>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+
+  <script>
+  // ---------- CONFIG FIREBASE (usa la tuya si querés cambiar) ----------
+  const firebaseConfig = {
+    apiKey: "AIzaSyAZNvlPveeo0ApnLaZYz3XeIe2neMo9q_8",
+    authDomain: "clientes-41fcc.firebaseapp.com",
+    projectId: "clientes-41fcc",
+    storageBucket: "clientes-41fcc.appspot.com",
+    messagingSenderId: "818741992042",
+    appId: "1:818741992042:web:8c9432555f42eb30810813",
+    measurementId: "G-VQN5HPF69Y"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+
+  // ---------- PRECIOS BASE (nombres legibles) ----------
+  const preciosServiciosRaw = {
+    "TV Digital": {1:13000,2:25000,3:36000,6:65000},
+    "Netflix": {1:10000,2:19000,3:27000,6:50000},
+    "Disney+": {1:8000,2:15000,3:21000,6:40000},
+    "HBO Max": {1:8000,2:15000,3:21000,6:40000},
+    "Amazon Prime": {1:8000,2:15000,3:21000,6:40000},
+    "Paramount": {1:5000,2:9000,3:13000,6:25000},
+    "Crunchyroll": {1:7000,2:13000,3:19000,6:35000},
+    "YouTube": {1:7000,2:13000,3:19000,6:35000},
+    "Spotify": {1:7000,2:13000,3:19000,6:35000}
+  };
+
+  // ---------- UTILIDADES ----------
+  function normalizeServiceName(name){
+    if(!name) return '';
+    let s = String(name).toLowerCase().trim();
+    s = s.replace(/\bplus\b/g, '+');                          // "plus" => "+"
+    s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // quitar tildes
+    s = s.replace(/[^a-z0-9+\s]/g,' ');                       // permitir letras, números, + y espacios
+    s = s.replace(/\s+/g,' ').trim();
+    return s;
+  }
+  function formatPrice(n){ return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
+  function formatearFechaLegible(date){
+    const dias=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+    const d = dias[date.getDay()];
+    const dd = String(date.getDate()).padStart(2,'0');
+    const mm = String(date.getMonth()+1).padStart(2,'0');
+    return `${d} ${dd}/${mm}`;
+  }
+
+  // Normalizamos claves de precios para búsqueda
+  const preciosServicios = {};
+  Object.keys(preciosServiciosRaw).forEach(k => {
+    preciosServicios[normalizeServiceName(k)] = preciosServiciosRaw[k];
+  });
+
+  // ---------- ESTADO / DOM ----------
+  let allClients = [];
+  const listaClientesDiv = document.getElementById('lista-clientes');
+  const searchInput = document.getElementById('search-input');
+
+  // Modales y formularios
+  const editModal = document.getElementById('edit-modal');
+  const editCloseBtn = document.getElementById('edit-close');
+  const editForm = document.getElementById('edit-client-form');
+  const editClientId = document.getElementById('edit-client-id');
+  const editNombre = document.getElementById('edit-nombre');
+  const editServicio = document.getElementById('edit-servicio');
+  const editVencimiento = document.getElementById('edit-vencimiento');
+  const editTelefono = document.getElementById('edit-telefono');
+
+  const detailModal = document.getElementById('detail-modal');
+  const detailCloseBtn = document.getElementById('detail-close');
+  const clientDetailContent = document.getElementById('client-detail-content');
+
+  const btnToggleServicios = document.getElementById('btn-toggle-servicios');
+  const listaServicios = document.getElementById('lista-servicios');
+
+  // ---------- CARGA DE CLIENTES ----------
+  async function cargarClientes(){
+    listaClientesDiv.innerHTML = '<div class="loading-indicator">Cargando clientes...</div>';
+    const hoy = new Date(); hoy.setHours(0,0,0,0);
+    const fechasValidas = [];
+    for(let i=0;i<=2;i++){
+      const f = new Date(hoy);
+      f.setDate(hoy.getDate()+i);
+      fechasValidas.push(f.toISOString().split('T')[0]);
+    }
+
+    try {
+      const snapshot = await db.collection('clientes').where('vencimiento','in',fechasValidas).get();
+      allClients = [];
+      snapshot.forEach(doc=>{
+        const data = doc.data();
+        data.id = doc.id;
+        allClients.push(data);
+      });
+      allClients.sort((a,b) => new Date(a.vencimiento + 'T00:00:00') - new Date(b.vencimiento + 'T00:00:00'));
+      renderizarClientes(searchInput.value);
+    } catch(err) {
+      console.error('Error cargando clientes:', err);
+      listaClientesDiv.textContent = 'Error al cargar clientes. Revisa la consola.';
+    }
+  }
+
+  // ---------- RENDER ----------
+  function renderizarClientes(term = ''){
+    listaClientesDiv.innerHTML = '';
+    const t = String(term || '').toLowerCase().trim();
+    const filtered = allClients.filter(c => {
+      const nombre = (c.nombre || '').toLowerCase();
+      const servicio = (c.servicio || '').toLowerCase();
+      return nombre.includes(t) || servicio.includes(t);
+    });
+
+    if(filtered.length === 0){
+      listaClientesDiv.innerHTML = '<div class="loading-indicator">No hay clientes a vencer en los próximos 3 días.</div>';
+      return;
+    }
+
+    filtered.forEach(c => {
+      const div = document.createElement('div');
+      div.className = 'cliente';
+      div.dataset.id = c.id;
+
+      const venc = c.vencimiento ? formatearFechaLegible(new Date(c.vencimiento + 'T00:00:00')) : 'Sin fecha';
+      const telRaw = c.numero || c.telefono || c.phone || '';
+      const telHtml = telRaw ? `<a href="https://wa.me/${telRaw.replace(/\D/g,'')}" target="_blank" rel="noopener noreferrer">${telRaw}</a>` : 'N/A';
+
+      div.innerHTML = `
+        <strong>${c.nombre || 'Sin nombre'}</strong>
+        <span class="servicio"> - ${c.servicio || 'Sin servicio'}</span>
+        <span class="vencimiento"> - Vence: ${venc}</span>
+        <p>Teléfono: ${telHtml}</p>
+        <div class="client-actions">
+          <button class="action btn-whatsapp" data-action="whatsapp" data-id="${c.id}">Enviar WhatsApp</button>
+          <button class="action btn-detail" data-action="detail" data-id="${c.id}">Ver Detalle</button>
+          <button class="action btn-edit" data-action="edit" data-id="${c.id}">Editar</button>
+          <button class="action btn-delete" data-action="delete" data-id="${c.id}">Eliminar</button>
+        </div>
+      `;
+      listaClientesDiv.appendChild(div);
+    });
+  }
+
+  // Delegación click en lista de clientes
+  listaClientesDiv.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if(!btn) return;
+    const action = btn.dataset.action;
+    const id = btn.dataset.id;
+    if(action === 'whatsapp') enviarWhatsAppCliente(id);
+    if(action === 'detail') mostrarDetalleCliente(id);
+    if(action === 'edit') abrirEditarCliente(id);
+    if(action === 'delete') eliminarCliente(id);
+  });
+
+  // ---------- MODALES: abrir / cerrar ----------
+  function showModal(modal){
+    modal.classList.add('show');
+    modal.setAttribute('aria-hidden','false');
+  }
+  function hideModal(modal){
+    modal.classList.remove('show');
+    modal.setAttribute('aria-hidden','true');
+  }
+
+  editCloseBtn.addEventListener('click', () => hideModal(editModal));
+  detailCloseBtn.addEventListener('click', () => hideModal(detailModal));
+
+  window.addEventListener('click', (evt) => {
+    if(evt.target === editModal) hideModal(editModal);
+    if(evt.target === detailModal) hideModal(detailModal);
+  });
+
+  document.addEventListener('keydown', (evt) => {
+    if(evt.key === 'Escape'){
+      hideModal(editModal);
+      hideModal(detailModal);
+    }
+  });
+
+  // ---------- EDITAR / ACTUALIZAR ----------
+  function abrirEditarCliente(id){
+    const c = allClients.find(x => x.id === id);
+    if(!c){ alert('Cliente no encontrado'); return; }
+    editClientId.value = c.id;
+    editNombre.value = c.nombre || '';
+    editServicio.value = c.servicio || '';
+    editVencimiento.value = c.vencimiento || '';
+    editTelefono.value = c.numero || c.telefono || c.phone || '';
+    showModal(editModal);
+  }
+
+  editForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = editClientId.value;
+    const updated = {
+      nombre: editNombre.value || '',
+      servicio: editServicio.value || '',
+      vencimiento: editVencimiento.value || '',
+      numero: editTelefono.value || ''
+    };
+    try {
+      await db.collection('clientes').doc(id).update(updated);
+      hideModal(editModal);
+      await cargarClientes();
+      alert('Cliente actualizado.');
+    } catch(err) {
+      console.error('Error actualizando cliente:', err);
+      alert('Error al actualizar cliente. Revisa la consola.');
+    }
+  });
+
+  // ---------- ELIMINAR ----------
+  async function eliminarCliente(id){
+    if(!confirm('¿Seguro querés eliminar este cliente?')) return;
+    try {
+      await db.collection('clientes').doc(id).delete();
+      await cargarClientes();
+      alert('Cliente eliminado.');
+    } catch(err) {
+      console.error('Error eliminando cliente:', err);
+      alert('Error al eliminar cliente. Revisa la consola.');
+    }
+  }
+
+  // ---------- DETALLE ----------
+  function mostrarDetalleCliente(id){
+    const c = allClients.find(x => x.id === id);
+    if(!c){ alert('Cliente no encontrado'); return; }
+    const tel = c.numero || c.telefono || c.phone || 'No especificado';
+    clientDetailContent.innerHTML = `
+      <p><strong>Nombre:</strong> ${c.nombre || 'Sin nombre'}</p>
+      <p><strong>Servicio:</strong> ${c.servicio || 'Sin servicio'}</p>
+      <p><strong>Vencimiento:</strong> ${c.vencimiento ? formatearFechaLegible(new Date(c.vencimiento + 'T00:00:00')) : 'Sin fecha'}</p>
+      <p><strong>Teléfono/WhatsApp:</strong> ${tel}</p>
+    `;
+    showModal(detailModal);
+  }
+
+  // ---------- WHATSAPP (formato pedido con 1,2,3,6 meses) ----------
+  function enviarWhatsAppCliente(id){
+    const client = allClients.find(x => x.id === id);
+    if(!client){ alert('Cliente no encontrado'); return; }
+
+    const numeroRaw = client.numero || client.telefono || client.phone || '';
+    const telefono = String(numeroRaw).replace(/\D/g,'');
+    if(!telefono){
+      alert(`El cliente ${client.nombre || ''} no tiene un número válido.`);
+      return;
+    }
+
+    const servicioOriginal = client.servicio || '';
+    const servicioNorm = normalizeServiceName(servicioOriginal);
+
+    // intento de búsqueda exacta por clave normalizada
+    let precios = preciosServicios[servicioNorm];
+    if(!precios){
+      // fallback por inclusión
+      for(const key of Object.keys(preciosServicios)){
+        if(servicioNorm.includes(key) || key.includes(servicioNorm)){
+          precios = preciosServicios[key];
+          break;
+        }
+      }
+    }
+
+    let mensaje = `Buen día, hoy vence tu cuenta de ${servicioOriginal}.\nAvisame si renovamos.\n\nPrecios renovación:\n`;
+    if(precios){
+      [1,2,3,6].forEach(m => {
+        if(precios[m] !== undefined) mensaje += `• ${m} mes${m>1 ? 'es' : ''}: $${formatPrice(precios[m])}\n`;
+      });
+    } else {
+      mensaje += `No se encontraron precios específicos para este servicio.`;
+    }
+
+    const url = `https://wa.me/${telefono}?text=${encodeURIComponent(mensaje)}`;
+    window.open(url, '_blank');
+  }
+
+  // ---------- TOGGLER / BUSCADOR / INICIO ----------
+  btnToggleServicios.addEventListener('click', () => {
+    const shown = listaServicios.style.display === 'block';
+    listaServicios.style.display = shown ? 'none' : 'block';
+    btnToggleServicios.setAttribute('aria-expanded', String(!shown));
+    listaServicios.setAttribute('aria-hidden', String(shown));
+  });
+
+  searchInput.addEventListener('input', (e) => renderizarClientes(e.target.value));
+
+  // Iniciar carga (no abre modales)
+  cargarClientes();
+  </script>
+</body>
+</html>
